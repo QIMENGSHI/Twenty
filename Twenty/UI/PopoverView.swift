@@ -1,0 +1,224 @@
+import SwiftUI
+
+/// The main menu bar popover.
+struct PopoverView: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        let engine = SessionEngine.shared
+
+        VStack(spacing: 14) {
+            header
+
+            ringSection(engine)
+                .padding(.top, 2)
+
+            if engine.phase != .idle {
+                breakChip(engine)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
+
+            todayCard(engine)
+
+            controls(engine)
+        }
+        .padding(16)
+        .frame(width: 300)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: engine.phase)
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack {
+            HStack(spacing: 6) {
+                Image(systemName: "eye")
+                    .foregroundStyle(.tint)
+                Text("Twenty")
+                    .font(.headline)
+            }
+            Spacer()
+            Menu {
+                Button("Settings…") {
+                    openSettings()
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                Divider()
+                Button("Quit Twenty") { NSApp.terminate(nil) }
+            } label: {
+                Image(systemName: "gearshape")
+                    .foregroundStyle(.secondary)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+    }
+
+    // MARK: Ring
+
+    private func ringSection(_ engine: SessionEngine) -> some View {
+        ZStack {
+            ProgressRing(progress: engine.phase == .idle ? 1 : engine.progress)
+                .frame(width: 180, height: 180)
+                .animation(.linear(duration: 1), value: engine.progress)
+                .opacity(engine.phase == .paused ? 0.5 : 1)
+
+            if engine.phase != .idle {
+                ProgressRing(progress: engine.breakProgress, lineWidth: 6, colors: [.orange, .yellow])
+                    .frame(width: 142, height: 142)
+                    .animation(.linear(duration: 1), value: engine.breakProgress)
+                    .opacity(engine.phase == .paused ? 0.5 : 1)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+
+            centerLabel(engine)
+        }
+        .frame(width: 190, height: 190)
+    }
+
+    @ViewBuilder
+    private func centerLabel(_ engine: SessionEngine) -> some View {
+        VStack(spacing: 2) {
+            switch engine.phase {
+            case .idle:
+                Text(TimeFmt.compact(engine.sessionLength))
+                    .font(.system(size: 30, weight: .semibold, design: .rounded))
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: Prefs.shared.sessionLengthMinutes)
+                Text("session length")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .running, .paused:
+                Text(TimeFmt.clock(engine.remaining))
+                    .font(.system(size: 30, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.linear(duration: 0.3), value: Int(engine.remaining))
+                Text(engine.phase == .paused ? "paused" : "remaining")
+                    .font(.caption)
+                    .foregroundStyle(engine.phase == .paused ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            }
+        }
+    }
+
+    // MARK: Break chip
+
+    private func breakChip(_ engine: SessionEngine) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "eye")
+            if engine.phase == .paused {
+                Text("Eye-break timer paused")
+            } else {
+                Text("Next eye break in \(TimeFmt.clock(engine.untilNextBreak))")
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.linear(duration: 0.3), value: Int(engine.untilNextBreak))
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.orange.opacity(0.12), in: Capsule())
+    }
+
+    // MARK: Today total
+
+    private func todayCard(_ engine: SessionEngine) -> some View {
+        HStack {
+            Label("Today", systemImage: "clock")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(TimeFmt.compact(engine.dayLog.todayTotal))
+                .font(.system(.title3, design: .rounded, weight: .semibold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.snappy, value: Int(engine.dayLog.todayTotal / 60))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    // MARK: Controls
+
+    @ViewBuilder
+    private func controls(_ engine: SessionEngine) -> some View {
+        switch engine.phase {
+        case .idle:
+            VStack(spacing: 12) {
+                SessionPicker()
+                Button {
+                    engine.start()
+                } label: {
+                    Label("Start Session", systemImage: "play.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            LinearGradient(colors: [.teal, .mint], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(PressableButtonStyle())
+            }
+            .transition(.opacity)
+        case .running:
+            HStack(spacing: 10) {
+                capsuleButton("Pause", systemImage: "pause.fill", tint: .primary) {
+                    engine.pause()
+                }
+                capsuleButton("End", systemImage: "stop.fill", tint: .red) {
+                    engine.stop()
+                }
+            }
+            .transition(.opacity)
+        case .paused:
+            HStack(spacing: 10) {
+                capsuleButton("Resume", systemImage: "play.fill", tint: .teal, prominent: true) {
+                    engine.resume()
+                }
+                capsuleButton("End", systemImage: "stop.fill", tint: .red) {
+                    engine.stop()
+                }
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func capsuleButton(
+        _ title: String,
+        systemImage: String,
+        tint: Color,
+        prominent: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(
+                    prominent
+                        ? AnyShapeStyle(LinearGradient(colors: [.teal, .mint], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        : AnyShapeStyle(tint.opacity(0.12)),
+                    in: Capsule()
+                )
+                .foregroundStyle(prominent ? .white : tint)
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+/// Springy press-down scale for custom capsule buttons.
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
