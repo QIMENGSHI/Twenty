@@ -29,6 +29,10 @@ final class SessionEngine {
     @ObservationIgnored private var lastBreakMark: TimeInterval = 0
     @ObservationIgnored private var autoPaused = false
 
+    /// The mode this session belongs to, captured at start (mode can't change
+    /// mid-session, so all of its time lands in one bucket).
+    @ObservationIgnored private(set) var sessionMode: Mode = .work
+
     // MARK: Derived state
 
     var sessionLength: TimeInterval { TimeInterval(Prefs.shared.sessionLengthMinutes) * 60 }
@@ -58,6 +62,7 @@ final class SessionEngine {
 
     func start() {
         guard phase == .idle else { return }
+        sessionMode = Prefs.shared.mode
         elapsed = 0
         accumulated = 0
         lastBreakMark = 0
@@ -133,7 +138,7 @@ final class SessionEngine {
         lastTick = now
 
         let newElapsed = accumulated + now.timeIntervalSince(segmentStart ?? now)
-        dayLog.add(newElapsed - elapsed, at: now)
+        dayLog.add(newElapsed - elapsed, mode: sessionMode, at: now)
         elapsed = newElapsed
 
         if elapsed >= sessionLength {
@@ -159,7 +164,7 @@ final class SessionEngine {
         lastBreakMark = 0
         dayLog.save()
         if completed {
-            ReminderCenter.shared.postSessionComplete(worked: worked, todayTotal: dayLog.todayTotal)
+            ReminderCenter.shared.postSessionComplete(worked: worked, mode: sessionMode, todayTotal: dayLog.todayTotal(for: sessionMode))
             if Prefs.shared.playSound { NSSound(named: "Glass")?.play() }
         }
     }

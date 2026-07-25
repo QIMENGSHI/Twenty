@@ -1,12 +1,14 @@
 import Foundation
 import Observation
 
-/// Persists worked seconds per calendar day as JSON in Application Support.
-/// The daily total "resets" naturally at midnight because each day has its own key.
+/// Persists worked seconds per calendar day and per mode as JSON in
+/// Application Support. The daily total "resets" naturally at midnight
+/// because each day has its own key.
 @MainActor
 @Observable
 final class DayLogStore {
-    private(set) var days: [String: TimeInterval] = [:]
+    // date-key -> mode.rawValue -> seconds
+    private(set) var days: [String: [String: TimeInterval]] = [:]
 
     @ObservationIgnored private var lastSave = Date.distantPast
     @ObservationIgnored private let url: URL = {
@@ -17,19 +19,22 @@ final class DayLogStore {
     }()
 
     init() {
-        if let data = try? Data(contentsOf: url),
-           let decoded = try? JSONDecoder().decode([String: TimeInterval].self, from: data) {
+        guard let data = try? Data(contentsOf: url) else { return }
+        if let decoded = try? JSONDecoder().decode([String: [String: TimeInterval]].self, from: data) {
             days = decoded
+        } else if let legacy = try? JSONDecoder().decode([String: TimeInterval].self, from: data) {
+            // Pre-modes format: a flat date -> seconds map was all Work time.
+            days = legacy.mapValues { [Mode.work.rawValue: $0] }
         }
     }
 
-    var todayTotal: TimeInterval {
-        days[Self.key(for: Date())] ?? 0
+    func todayTotal(for mode: Mode) -> TimeInterval {
+        days[Self.key(for: Date())]?[mode.rawValue] ?? 0
     }
 
-    func add(_ seconds: TimeInterval, at date: Date = Date()) {
+    func add(_ seconds: TimeInterval, mode: Mode, at date: Date = Date()) {
         guard seconds > 0 else { return }
-        days[Self.key(for: date), default: 0] += seconds
+        days[Self.key(for: date), default: [:]][mode.rawValue, default: 0] += seconds
         if Date().timeIntervalSince(lastSave) > 10 { save() }
     }
 

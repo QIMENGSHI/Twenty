@@ -6,9 +6,12 @@ struct PopoverView: View {
 
     var body: some View {
         let engine = SessionEngine.shared
+        let prefs = Prefs.shared
 
         VStack(spacing: 14) {
             header
+
+            ModeSwitch(enabled: engine.phase == .idle)
 
             ringSection(engine)
                 .padding(.top, 2)
@@ -24,7 +27,9 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 300)
+        .tint(prefs.mode.accent)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: engine.phase)
+        .animation(.smooth(duration: 0.45), value: prefs.mode)
     }
 
     // MARK: Header
@@ -59,7 +64,7 @@ struct PopoverView: View {
 
     private func ringSection(_ engine: SessionEngine) -> some View {
         ZStack {
-            ProgressRing(progress: engine.phase == .idle ? 1 : engine.progress)
+            ProgressRing(progress: engine.phase == .idle ? 1 : engine.progress, colors: Prefs.shared.mode.ringColors)
                 .frame(width: 180, height: 180)
                 .animation(.linear(duration: 1), value: engine.progress)
                 .opacity(engine.phase == .paused ? 0.5 : 1)
@@ -131,11 +136,11 @@ struct PopoverView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer()
-            Text(TimeFmt.compact(engine.dayLog.todayTotal))
+            Text(TimeFmt.compact(engine.dayLog.todayTotal(for: Prefs.shared.mode)))
                 .font(.system(.title3, design: .rounded, weight: .semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
-                .animation(.snappy, value: Int(engine.dayLog.todayTotal / 60))
+                .animation(.snappy, value: Int(engine.dayLog.todayTotal(for: Prefs.shared.mode) / 60))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -153,12 +158,12 @@ struct PopoverView: View {
                 Button {
                     engine.start()
                 } label: {
-                    Label("Start Session", systemImage: "play.fill")
+                    Label(Prefs.shared.mode.startLabel, systemImage: "play.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(
-                            LinearGradient(colors: [.teal, .mint], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            LinearGradient(colors: Prefs.shared.mode.ringColors, startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: Capsule()
                         )
                         .foregroundStyle(.white)
@@ -203,7 +208,7 @@ struct PopoverView: View {
                 .padding(.vertical, 10)
                 .background(
                     prominent
-                        ? AnyShapeStyle(LinearGradient(colors: [.teal, .mint], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        ? AnyShapeStyle(LinearGradient(colors: Prefs.shared.mode.ringColors, startPoint: .topLeading, endPoint: .bottomTrailing))
                         : AnyShapeStyle(tint.opacity(0.12)),
                     in: Capsule()
                 )

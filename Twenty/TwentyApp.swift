@@ -34,14 +34,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard CommandLine.arguments.contains("--autotest") else { return }
         setvbuf(stdout, nil, _IONBF, 0)
         Prefs.shared.testMode = true
-        print("[autotest] starting session: length=\(Int(SessionEngine.shared.sessionLength))s breakInterval=\(Int(Prefs.shared.effectiveBreakInterval))s overlay=\(Prefs.shared.effectiveOverlaySeconds)s")
+        print("[autotest] mode=\(Prefs.shared.mode.rawValue) length=\(Int(SessionEngine.shared.sessionLength))s breakInterval=\(Int(Prefs.shared.effectiveBreakInterval))s overlay=\(Prefs.shared.effectiveOverlaySeconds)s")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             SessionEngine.shared.start()
         }
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
             Task { @MainActor in
                 let engine = SessionEngine.shared
-                print("[autotest] phase=\(engine.phase) elapsed=\(Int(engine.elapsed)) untilBreak=\(Int(engine.untilNextBreak)) today=\(Int(engine.dayLog.todayTotal))s overlayVisible=\(OverlayController.shared.isVisible)")
+                let mode = Prefs.shared.mode
+                print("[autotest] phase=\(engine.phase) elapsed=\(Int(engine.elapsed)) untilBreak=\(Int(engine.untilNextBreak)) today[\(mode.rawValue)]=\(Int(engine.dayLog.todayTotal(for: mode)))s overlayVisible=\(OverlayController.shared.isVisible)")
             }
         }
     }

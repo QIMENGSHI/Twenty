@@ -60,11 +60,11 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
 
-    func postSessionComplete(worked: TimeInterval, todayTotal: TimeInterval) {
+    func postSessionComplete(worked: TimeInterval, mode: Mode, todayTotal: TimeInterval) {
         guard isAuthorized else { return }
         let content = UNMutableNotificationContent()
         content.title = "Session complete 🎉"
-        content.body = "You worked \(TimeFmt.compact(worked)). Today's total: \(TimeFmt.compact(todayTotal))."
+        content.body = "You \(mode.completedVerb) \(TimeFmt.compact(worked)). Today's \(mode.title.lowercased()) total: \(TimeFmt.compact(todayTotal))."
         if Prefs.shared.playSound { content.sound = .default }
         let request = UNNotificationRequest(
             identifier: "complete-\(Date().timeIntervalSince1970)",

@@ -120,6 +120,8 @@ struct OverlayView: View {
 
     @State private var ringProgress: Double = 1
 
+    private let colors = Prefs.shared.mode.ringColors
+
     var body: some View {
         ZStack {
             Rectangle()
@@ -145,7 +147,7 @@ struct OverlayView: View {
                     Circle()
                         .trim(from: 0, to: max(0.0001, ringProgress))
                         .stroke(
-                            LinearGradient(colors: [.teal, .mint], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
                             style: StrokeStyle(lineWidth: 8, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
