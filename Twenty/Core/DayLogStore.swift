@@ -29,7 +29,34 @@ final class DayLogStore {
     }
 
     func todayTotal(for mode: Mode) -> TimeInterval {
-        days[Self.key(for: Date())]?[mode.rawValue] ?? 0
+        total(for: mode, on: Date())
+    }
+
+    func total(for mode: Mode, on date: Date) -> TimeInterval {
+        days[Self.key(for: date)]?[mode.rawValue] ?? 0
+    }
+
+    /// Sum for a mode over the last `n` days (including today).
+    func total(for mode: Mode, lastDays n: Int) -> TimeInterval {
+        let cal = Calendar.current
+        return (0..<n).reduce(0) { sum, offset in
+            guard let d = cal.date(byAdding: .day, value: -offset, to: Date()) else { return sum }
+            return sum + total(for: mode, on: d)
+        }
+    }
+
+    /// All-time total for a mode across every recorded day.
+    func allTimeTotal(for mode: Mode) -> TimeInterval {
+        days.values.reduce(0) { $0 + ($1[mode.rawValue] ?? 0) }
+    }
+
+    /// Per-day work/relax totals for the last `n` days, oldest first.
+    func dailyBreakdown(lastDays n: Int) -> [(date: Date, work: TimeInterval, relax: TimeInterval)] {
+        let cal = Calendar.current
+        return (0..<n).reversed().compactMap { offset in
+            guard let d = cal.date(byAdding: .day, value: -offset, to: Date()) else { return nil }
+            return (d, total(for: .work, on: d), total(for: .relax, on: d))
+        }
     }
 
     func add(_ seconds: TimeInterval, mode: Mode, at date: Date = Date()) {

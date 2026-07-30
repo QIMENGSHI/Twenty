@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "1A0000000000000000000006"
-               BuildableName = "Twenty.app"
+               BuildableName = "Twenty"
                BlueprintName = "Twenty"
                ReferencedContainer = "container:Twenty.xcodeproj">
             </BuildableReference>
@@ -44,7 +44,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "1A0000000000000000000006"
-            BuildableName = "Twenty.app"
+            BuildableName = "Twenty"
             BlueprintName = "Twenty"
             ReferencedContainer = "container:Twenty.xcodeproj">
          </BuildableReference>
@@ -61,7 +61,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "1A0000000000000000000006"
-            BuildableName = "Twenty.app"
+            BuildableName = "Twenty"
             BlueprintName = "Twenty"
             ReferencedContainer = "container:Twenty.xcodeproj">
          </BuildableReference>

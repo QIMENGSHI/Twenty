@@ -3,6 +3,7 @@ import SwiftUI
 /// The main menu bar popover.
 struct PopoverView: View {
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let engine = SessionEngine.shared
@@ -37,8 +38,7 @@ struct PopoverView: View {
     private var header: some View {
         HStack {
             HStack(spacing: 6) {
-                Image(systemName: "eye")
-                    .foregroundStyle(.tint)
+                CuteEye(size: 17, tint: Prefs.shared.mode.accent)
                 Text("Twenty")
                     .font(.headline)
             }
@@ -100,10 +100,19 @@ struct PopoverView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.linear(duration: 0.3), value: Int(engine.remaining))
-                Text(engine.phase == .paused ? "paused" : "remaining")
+                Text(pausedSubtitle(engine))
                     .font(.caption)
                     .foregroundStyle(engine.phase == .paused ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             }
+        }
+    }
+
+    private func pausedSubtitle(_ engine: SessionEngine) -> String {
+        guard engine.phase == .paused else { return "remaining" }
+        switch engine.pauseReason {
+        case .idle: return "paused · away"
+        case .sleep: return "paused · asleep"
+        default: return "paused"
         }
     }
 
@@ -111,7 +120,7 @@ struct PopoverView: View {
 
     private func breakChip(_ engine: SessionEngine) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "eye")
+            CuteEye(size: 15, tint: .orange)
             if engine.phase == .paused {
                 Text("Eye-break timer paused")
             } else {
@@ -131,20 +140,36 @@ struct PopoverView: View {
     // MARK: Today total
 
     private func todayCard(_ engine: SessionEngine) -> some View {
-        HStack {
-            Label("Today", systemImage: "clock")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(TimeFmt.compact(engine.dayLog.todayTotal(for: Prefs.shared.mode)))
-                .font(.system(.title3, design: .rounded, weight: .semibold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .animation(.snappy, value: Int(engine.dayLog.todayTotal(for: Prefs.shared.mode) / 60))
+        Button {
+            openDashboard()
+        } label: {
+            HStack(spacing: 8) {
+                Label("Today", systemImage: "clock")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(TimeFmt.compact(engine.dayLog.todayTotal(for: Prefs.shared.mode)))
+                    .font(.system(.title3, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: Int(engine.dayLog.todayTotal(for: Prefs.shared.mode) / 60))
+                Image(systemName: "chart.bar.fill")
+                    .font(.caption)
+                    .foregroundStyle(.tint)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .buttonStyle(PressableButtonStyle())
+        .help("Open dashboard")
+    }
+
+    private func openDashboard() {
+        NSApp.setActivationPolicy(.regular)
+        openWindow(id: "dashboard")
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     // MARK: Controls

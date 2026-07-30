@@ -44,6 +44,7 @@ struct SettingsView: View {
                 }
             }
 
+            #if DEBUG
             Section {
                 Toggle("Test mode", isOn: $prefs.testMode)
             } header: {
@@ -53,6 +54,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            #endif
         }
         .formStyle(.grouped)
         .frame(width: 380)

@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -17,17 +18,29 @@ final class SessionEngine {
         case idle, running, paused
     }
 
+    /// Why a running session was paused. Drives whether it auto-resumes.
+    enum PauseReason: Equatable {
+        case manual, sleep, idle
+    }
+
     private(set) var phase: Phase = .idle
     private(set) var elapsed: TimeInterval = 0
+    private(set) var pauseReason: PauseReason?
 
     let dayLog = DayLogStore()
 
+    /// Auto-pause the session after this many seconds with no keyboard/mouse input.
+    static let idleThreshold: TimeInterval = 120
+
+    /// Disabled by the headless autotest harness (which produces no input events).
+    @ObservationIgnored var idleDetectionEnabled = true
+
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var idleTimer: Timer?
     @ObservationIgnored private var segmentStart: Date?
     @ObservationIgnored private var accumulated: TimeInterval = 0
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastBreakMark: TimeInterval = 0
-    @ObservationIgnored private var autoPaused = false
 
     /// The mode this session belongs to, captured at start (mode can't change
     /// mid-session, so all of its time lands in one bucket).
@@ -68,18 +81,20 @@ final class SessionEngine {
         lastBreakMark = 0
         segmentStart = Date()
         lastTick = Date()
+        pauseReason = nil
         phase = .running
         startTimer()
+        startIdleMonitor()
         ReminderCenter.shared.ensureAuthorization()
     }
 
-    func pause(auto: Bool = false) {
+    func pause(reason: PauseReason = .manual) {
         guard phase == .running else { return }
         tick()
         guard phase == .running else { return } // tick may have completed the session
         accumulated = elapsed
         segmentStart = nil
-        autoPaused = auto
+        pauseReason = reason
         phase = .paused
         stopTimer()
         dayLog.save()
@@ -89,7 +104,7 @@ final class SessionEngine {
         guard phase == .paused else { return }
         segmentStart = Date()
         lastTick = Date()
-        autoPaused = false
+        pauseReason = nil
         phase = .running
         startTimer()
     }
@@ -156,12 +171,14 @@ final class SessionEngine {
 
     private func finishSession(completed: Bool) {
         stopTimer()
+        stopIdleMonitor()
         let worked = elapsed
         phase = .idle
         elapsed = 0
         accumulated = 0
         segmentStart = nil
         lastBreakMark = 0
+        pauseReason = nil
         dayLog.save()
         if completed {
             ReminderCenter.shared.postSessionComplete(worked: worked, mode: sessionMode, todayTotal: dayLog.todayTotal(for: sessionMode))
@@ -179,10 +196,43 @@ final class SessionEngine {
     }
 
     private func systemWillSleep() {
-        if phase == .running { pause(auto: true) }
+        if phase == .running { pause(reason: .sleep) }
     }
 
     private func systemDidWake() {
-        if phase == .paused, autoPaused { resume() }
+        if phase == .paused, pauseReason == .sleep { resume() }
+    }
+
+    // MARK: Idle detection
+
+    /// A lightweight monitor that runs for the whole session (including while
+    /// idle-paused, so it can auto-resume). Auto-pauses after `idleThreshold`
+    /// seconds with no input, and resumes as soon as input returns.
+    private func startIdleMonitor() {
+        stopIdleMonitor()
+        guard idleDetectionEnabled else { return }
+        let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkIdle() }
+        }
+        t.tolerance = 0.5
+        RunLoop.main.add(t, forMode: .common)
+        idleTimer = t
+    }
+
+    private func stopIdleMonitor() {
+        idleTimer?.invalidate()
+        idleTimer = nil
+    }
+
+    private func checkIdle() {
+        // kCGAnyInputEventType — seconds since the last keyboard or mouse event.
+        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState,
+                                                           eventType: CGEventType(rawValue: ~0)!)
+        let threshold = Prefs.shared.testMode ? 15 : Self.idleThreshold
+        if phase == .running, idle >= threshold {
+            pause(reason: .idle)
+        } else if phase == .paused, pauseReason == .idle, idle < threshold {
+            resume()
+        }
     }
 }

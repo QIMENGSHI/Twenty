@@ -119,8 +119,11 @@ struct OverlayView: View {
     var dismiss: () -> Void
 
     @State private var ringProgress: Double = 1
+    @State private var pupil: CGSize = .zero
+    @State private var eyeCenter: CGPoint = .zero
 
     private let colors = Prefs.shared.mode.ringColors
+    private let accent = Prefs.shared.mode.accent
 
     var body: some View {
         ZStack {
@@ -128,10 +131,12 @@ struct OverlayView: View {
                 .fill(.thinMaterial)
 
             VStack(spacing: 26) {
-                Image(systemName: "eye")
-                    .font(.system(size: 60, weight: .light))
-                    .symbolEffect(.pulse, options: .repeating)
-                    .foregroundStyle(.primary.opacity(0.85))
+                CuteEye(size: 76, tint: accent, pupilOffset: pupil)
+                    .background(GeometryReader { g in
+                        Color.clear
+                            .onAppear { eyeCenter = center(g) }
+                            .onChange(of: g.frame(in: .named("overlay"))) { eyeCenter = center(g) }
+                    })
 
                 VStack(spacing: 8) {
                     Text("Look at something far away")
@@ -165,14 +170,33 @@ struct OverlayView: View {
                     .foregroundStyle(.tertiary)
             }
         }
+        .coordinateSpace(name: "overlay")
         .ignoresSafeArea()
         .contentShape(Rectangle())
+        .onContinuousHover(coordinateSpace: .named("overlay")) { phase in
+            if case .active(let p) = phase { updatePupil(to: p) }
+        }
         .onTapGesture { dismiss() }
         .onAppear {
             ringProgress = 1
             withAnimation(.linear(duration: Double(model.total))) {
                 ringProgress = 0
             }
+        }
+    }
+
+    private func center(_ g: GeometryProxy) -> CGPoint {
+        let f = g.frame(in: .named("overlay"))
+        return CGPoint(x: f.midX, y: f.midY)
+    }
+
+    /// Move the pupil toward the cursor, clamped so it stays inside the eye.
+    private func updatePupil(to p: CGPoint) {
+        guard eyeCenter != .zero else { return }
+        let nx = max(-1, min(1, (p.x - eyeCenter.x) / 280))
+        let ny = max(-1, min(1, (p.y - eyeCenter.y) / 220))
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
+            pupil = CGSize(width: nx, height: ny)
         }
     }
 }

@@ -49,7 +49,8 @@ enum Mode: String, CaseIterable, Identifiable, Equatable {
     /// Gradient used for the progress ring, primary buttons, and the switch thumb.
     var ringColors: [Color] {
         switch self {
-        case .work: [.teal, .mint]
+        case .work: [Color(red: 0.188, green: 0.690, blue: 0.780),  // #30B0C7
+                     Color(red: 0.0,   green: 0.780, blue: 0.745)]   // #00C7BE
         case .relax: [Color(red: 0.64, green: 0.51, blue: 0.96),
                       Color(red: 0.82, green: 0.73, blue: 0.99)]
         }

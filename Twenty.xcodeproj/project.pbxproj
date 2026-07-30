@@ -3,15 +3,11 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 70;
 	objects = {
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		1A0000000000000000000005 /* Twenty */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Twenty;
-			sourceTree = "<group>";
-		};
+		1A0000000000000000000005 /* Twenty */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Twenty; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,7 +32,6 @@
 		1A0000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				1A0000000000000000000004 /* Twenty.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -63,7 +58,6 @@
 			packageProductDependencies = (
 			);
 			productName = Twenty;
-			productReference = 1A0000000000000000000004 /* Twenty.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -91,7 +85,6 @@
 			);
 			mainGroup = 1A0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 77;
 			productRefGroup = 1A0000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -197,6 +190,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.qimengshi.twenty;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -225,6 +219,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.qimengshi.twenty;
 				PRODUCT_NAME = "$(TARGET_NAME)";
